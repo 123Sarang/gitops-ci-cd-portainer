@@ -28,6 +28,8 @@ Free software does not mean always-on hosting is free. This workflow can build a
 
 ## Repository layout
 
+For a complete step-by-step run-through from starting the local tools to testing Portainer/n8n and the optional cPanel path, see [TUTORIAL.md](TUTORIAL.md).
+
 ```text
 .
 ├── .github/workflows/
@@ -44,6 +46,7 @@ Free software does not mean always-on hosting is free. This workflow can build a
 │   └── security.md
 ├── infra/tools.compose.yaml
 ├── n8n/github-to-portainer.json
+├── TUTORIAL.md
 ├── compose.yaml
 └── README.md
 ```
