@@ -20,7 +20,7 @@ flowchart LR
 ## Components and free-tier notes
 
 - **GitHub + GitHub Actions:** source control, build, smoke test, and publish. GitHub's standard hosted runners are free for public repositories under its current plan rules. GHCR package visibility defaults to private when first published; set this demo image package to **Public** in package settings before Portainer pulls it without credentials.
-- **Portainer:** the GitOps webhook is a Business Edition feature. Portainer advertises Business Edition free for up to three nodes for personal/non-commercial use through Home & Student. Check the current eligibility and license terms. Community Edition alone may not provide the webhook used in this n8n flow.
+- **Portainer:** the GitOps webhook is a Business Edition feature. The local tools Compose file uses the Business Edition image; activate Portainer's free license for up to three nodes if eligible for personal/non-commercial Home & Student use. Check current eligibility and license terms. Community Edition alone may not provide the webhook used in this n8n flow.
 - **n8n:** self-hosted Community Edition is available without the paid hosted n8n Cloud plan. It needs an always-on host and a securely reachable webhook endpoint for GitHub Actions.
 - **cPanel:** deployment uses SSH and rsync and is optional/manual. Your provider must enable SSH access and the target directory must already exist and be writable by that account.
 

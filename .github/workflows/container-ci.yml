@@ -16,6 +16,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+      - name: Validate Compose files
+        env:
+          N8N_ENCRYPTION_KEY: ci-only-validation-key-not-used-by-deployments-000000
+        run: |
+          docker compose config --quiet
+          docker compose --file infra/tools.compose.yaml config --quiet
       - name: Build container
         run: docker build --file app/Dockerfile --tag gitops-demo:test .
       - name: Start and smoke-test container

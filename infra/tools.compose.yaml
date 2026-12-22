@@ -2,7 +2,7 @@ name: gitops-learning-tools
 
 services:
   portainer:
-    image: ${PORTAINER_IMAGE:-portainer/portainer-ce:lts}
+    image: ${PORTAINER_IMAGE:-portainer/portainer-ee:lts}
     container_name: gitops-portainer
     restart: unless-stopped
     ports:
