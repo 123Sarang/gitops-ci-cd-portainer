@@ -1,0 +1,47 @@
+name: Deploy static demo to cPanel (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to cPanel over SSH
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: cpanel-production
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure SSH and deploy static files
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          CPANEL_KNOWN_HOSTS: ${{ secrets.CPANEL_KNOWN_HOSTS }}
+          CPANEL_TARGET_DIR: ${{ secrets.CPANEL_TARGET_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CPANEL_HOST CPANEL_USER CPANEL_SSH_PRIVATE_KEY CPANEL_KNOWN_HOSTS CPANEL_TARGET_DIR; do
+            if [[ -z "${!name}" ]]; then
+              echo "Required GitHub Environment secret is missing: ${name}" >&2
+              exit 1
+            fi
+          done
+          [[ "$CPANEL_HOST" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$CPANEL_USER" =~ ^[A-Za-z0-9._-]+$ ]]
+          [[ "$CPANEL_TARGET_DIR" =~ ^~/public_html(/[A-Za-z0-9._-]+)*$ ]]
+          [[ "$CPANEL_TARGET_DIR" != *'..'* ]]
+
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$CPANEL_SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_deploy_key"
+          chmod 600 "$HOME/.ssh/cpanel_deploy_key"
+          printf '%s\n' "$CPANEL_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          rsync --archive --verbose --compress --checksum \
+            --rsh='ssh -i ~/.ssh/cpanel_deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes' \
+            app/site/ "${CPANEL_USER}@${CPANEL_HOST}:${CPANEL_TARGET_DIR%/}/"

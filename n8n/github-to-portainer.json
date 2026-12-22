@@ -1,0 +1,77 @@
+{
+  "name": "GitHub publish to Portainer redeploy",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gitops-deploy-event",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "4bdc83f0-79d0-41f0-9b76-12623e61475b",
+      "name": "GitHub deploy event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [260, 300],
+      "webhookId": "gitops-deploy-event"
+    },
+    {
+      "parameters": {
+        "jsCode": "const event = $input.first().json.body ?? {};\nconst expectedRepository = '123Sarang/gitops-ci-cd-portainer';\nconst expectedImagePrefix = 'ghcr.io/123sarang/gitops-ci-cd-portainer:';\nif (event.repository !== expectedRepository) throw new Error('Unexpected repository');\nif (event.ref !== 'refs/heads/main') throw new Error('Deployments are restricted to main');\nif (typeof event.commit !== 'string' || !/^[a-f0-9]{40}$/.test(event.commit)) throw new Error('Invalid commit SHA');\nif (typeof event.image !== 'string' || !event.image.startsWith(expectedImagePrefix)) throw new Error('Unexpected image');\nreturn [{ json: { repository: event.repository, commit: event.commit, image: event.image, accepted: true } }];"
+      },
+      "id": "0b09cc81-5252-45dc-8df3-1d3f75520b08",
+      "name": "Validate deployment event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_PORTAINER_GITOPS_WEBHOOK_URL",
+        "sendBody": false,
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "ee235eda-cc69-4a81-8753-0ef7a2628cb5",
+      "name": "Trigger Portainer GitOps update",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 300]
+    }
+  ],
+  "connections": {
+    "GitHub deploy event": {
+      "main": [
+        [
+          {
+            "node": "Validate deployment event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate deployment event": {
+      "main": [
+        [
+          {
+            "node": "Trigger Portainer GitOps update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3f5dd360-1f30-4c96-a236-26c26681e680",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

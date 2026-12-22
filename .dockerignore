@@ -1,0 +1,7 @@
+.git
+.github
+n8n
+infra
+docs
+*.md
+.env

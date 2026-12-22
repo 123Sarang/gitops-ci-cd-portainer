@@ -1,0 +1,87 @@
+name: Container CI and publish
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and smoke-test sample app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Build container
+        run: docker build --file app/Dockerfile --tag gitops-demo:test .
+      - name: Start and smoke-test container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --rm --name gitops-demo-test --publish 127.0.0.1:8080:80 gitops-demo:test
+          trap 'docker stop gitops-demo-test >/dev/null 2>&1 || true' EXIT
+          for attempt in {1..15}; do
+            if curl --fail --silent http://127.0.0.1:8080/ > response.html; then
+              break
+            fi
+            sleep 2
+          done
+          grep -q 'Small app' response.html
+          grep -q 'Portainer' response.html
+          echo 'HTTP smoke test passed.'
+
+  publish:
+    name: Publish image to GHCR
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish immutable and rolling tags
+        env:
+          IMAGE: ghcr.io/123sarang/gitops-ci-cd-portainer
+        run: |
+          docker build \
+            --file app/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --tag "${IMAGE}:main" \
+            --tag "${IMAGE}:${GITHUB_SHA}" \
+            .
+          docker push "${IMAGE}:${GITHUB_SHA}"
+          docker push "${IMAGE}:main"
+      - name: Notify n8n to redeploy Portainer GitOps stack
+        env:
+          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+          N8N_WEBHOOK_TOKEN: ${{ secrets.N8N_WEBHOOK_TOKEN }}
+          IMAGE: ghcr.io/123sarang/gitops-ci-cd-portainer
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$N8N_WEBHOOK_URL" || -z "$N8N_WEBHOOK_TOKEN" ]]; then
+            echo 'n8n secrets are not configured; image published, deployment notification skipped.'
+            exit 0
+          fi
+          payload="$(jq -n \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg ref "$GITHUB_REF" \
+            --arg commit "$GITHUB_SHA" \
+            --arg image "${IMAGE}:${GITHUB_SHA}" \
+            '{repository: $repository, ref: $ref, commit: $commit, image: $image}')"
+          curl --fail-with-body --silent --show-error \
+            --retry 2 --retry-all-errors \
+            --request POST "$N8N_WEBHOOK_URL" \
+            --header "Authorization: Bearer ${N8N_WEBHOOK_TOKEN}" \
+            --header 'Content-Type: application/json' \
+            --data "$payload"
